@@ -1,0 +1,1815 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bosch TPM — Inspeção de Cenários</title>
+<style>
+/* ══════════════════════════════════════════
+   BOSCH BRAND PALETTE
+   Red     #E00420  Gunmetal  #31343A
+   DkGray  #737A80  MidGray   #9DA5A8
+   Silver  #B6BBBE  FadedWht  #DFE2E4
+   White   #FFFFFF  Black     #000000
+══════════════════════════════════════════ */
+:root {
+  --red:      #E00420;
+  --red-dk:   #B8031A;
+  --dark:     #31343A;
+  --gray-dk:  #737A80;
+  --gray-md:  #9DA5A8;
+  --gray-lt:  #B6BBBE;
+  --gray-pl:  #DFE2E4;
+  --gray-bg:  #F2F3F4;
+  --white:    #FFFFFF;
+  --sidebar:  252px;
+  --hdr-h:    54px;
+  --tab-h:    38px;
+  --ftr-h:    36px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', Arial, 'Helvetica Neue', sans-serif;
+  background: var(--gray-bg);
+  color: var(--dark);
+  height: 100vh;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: var(--gray-pl); }
+::-webkit-scrollbar-thumb { background: var(--gray-md); border-radius: 1px; }
+::-webkit-scrollbar-thumb:hover { background: var(--gray-dk); }
+
+/* ══════════════════════════════════════════
+   WELCOME SCREEN
+══════════════════════════════════════════ */
+#welcome {
+  position: fixed; inset: 0; z-index: 200;
+  background: var(--white);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  transition: opacity .45s ease, transform .45s ease;
+}
+#welcome.out {
+  opacity: 0; pointer-events: none; transform: scale(1.025);
+}
+
+/* Top accent stripe */
+.w-stripe {
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 4px; background: var(--red);
+}
+
+/* Background pattern */
+.w-pattern {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+  opacity: .04;
+  background-image:
+    repeating-linear-gradient(0deg, var(--dark) 0, var(--dark) 1px, transparent 1px, transparent 48px),
+    repeating-linear-gradient(90deg, var(--dark) 0, var(--dark) 1px, transparent 1px, transparent 48px);
+}
+
+/* Welcome center block */
+.w-center {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 18px; z-index: 1;
+}
+
+.bosch-oval-lg  { width: 210px; height: auto; }
+.bosch-oval-sm  { width: 88px;  height: auto; }
+.bosch-oval-xs  { width: 54px;  height: auto; }
+
+.w-divider { width: 44px; height: 3px; background: var(--red); border-radius: 1px; }
+
+.w-appname {
+  font-size: 26px; font-weight: 300;
+  color: var(--dark); letter-spacing: .5px; text-align: center;
+}
+.w-appname strong { font-weight: 700; }
+
+.w-sub {
+  font-size: 11px; font-weight: 600; letter-spacing: 3px;
+  text-transform: uppercase; color: var(--gray-dk);
+}
+
+#btn-start {
+  margin-top: 14px;
+  padding: 13px 58px; font-size: 13px; font-weight: 700;
+  letter-spacing: 2.5px; text-transform: uppercase;
+  background: var(--red); color: var(--white);
+  border: none; border-radius: 2px; cursor: pointer;
+  transition: background .17s, box-shadow .17s;
+  box-shadow: 0 2px 10px rgba(224,4,32,.28);
+}
+#btn-start:hover {
+  background: var(--red-dk);
+  box-shadow: 0 4px 18px rgba(224,4,32,.4);
+}
+
+/* Gear settings btn on welcome */
+.w-settings-btn {
+  position: fixed; bottom: calc(var(--ftr-h) + 16px); right: 20px;
+  z-index: 201;
+  width: 40px; height: 40px; border-radius: 2px;
+  background: var(--gray-bg); border: 1px solid var(--gray-pl);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .17s;
+}
+.w-settings-btn svg { color: var(--gray-dk); transition: color .17s; }
+.w-settings-btn:hover { background: var(--red); border-color: var(--red); }
+.w-settings-btn:hover svg { color: var(--white); }
+
+/* Welcome footer */
+.w-footer {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: var(--ftr-h); background: var(--dark);
+  display: flex; align-items: center;
+  justify-content: space-between; padding: 0 20px;
+}
+.w-footer span { font-size: 11px; color: var(--gray-md); letter-spacing: .4px; }
+
+/* ══════════════════════════════════════════
+   APP SCREEN
+══════════════════════════════════════════ */
+#app {
+  display: flex; flex-direction: column; height: 100vh;
+  opacity: 0; pointer-events: none; transition: opacity .4s;
+}
+#app.on { opacity: 1; pointer-events: all; }
+
+/* ── Header ── */
+.hdr {
+  height: var(--hdr-h); flex-shrink: 0;
+  display: flex; align-items: center; gap: 14px;
+  padding: 0 16px;
+  background: var(--dark);
+  border-bottom: 3px solid var(--red);
+}
+.hdr-vsep {
+  width: 1px; height: 22px;
+  background: rgba(255,255,255,.12); flex-shrink: 0;
+}
+.hdr-appname {
+  font-size: 13px; color: var(--gray-lt);
+  font-weight: 400; letter-spacing: .4px;
+}
+.hdr-tag {
+  padding: 2px 8px; border-radius: 1px;
+  background: var(--red); color: var(--white);
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+}
+.spacer { flex: 1; }
+
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 2px;
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.13);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .17s;
+}
+.icon-btn svg { color: var(--gray-lt); transition: color .17s; }
+.icon-btn:hover { background: var(--red); border-color: var(--red); }
+.icon-btn:hover svg { color: var(--white); }
+
+/* ── Tabs ── */
+.tabs {
+  height: var(--tab-h); flex-shrink: 0;
+  display: flex; align-items: flex-end; gap: 2px;
+  padding: 0 12px;
+  background: var(--gray-pl);
+  border-bottom: 1px solid var(--gray-lt);
+  overflow-x: auto;
+}
+
+.tab {
+  display: flex; align-items: center; gap: 7px;
+  padding: 0 14px; height: 100%;
+  font-size: 12px; font-weight: 500; color: var(--gray-dk);
+  background: transparent; border: none;
+  border-top: 3px solid transparent;
+  cursor: pointer; white-space: nowrap; user-select: none;
+  transition: all .15s;
+}
+.tab:hover { color: var(--dark); background: rgba(255,255,255,.55); }
+.tab.active {
+  color: var(--dark); background: var(--white);
+  border-top-color: var(--red); font-weight: 600;
+}
+.tab-x {
+  width: 14px; height: 14px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; opacity: .4; transition: all .15s;
+}
+.tab-x:hover { background: rgba(224,4,32,.15); color: var(--red); opacity: 1; }
+
+.btn-add-tab {
+  align-self: center; height: 26px; padding: 0 12px;
+  background: transparent; border: 1px dashed var(--gray-md);
+  border-radius: 1px; color: var(--gray-dk); font-size: 12px;
+  cursor: pointer; transition: all .15s; margin-bottom: 4px;
+  font-family: inherit; white-space: nowrap;
+}
+.btn-add-tab:hover {
+  border-color: var(--red); color: var(--red);
+  background: rgba(224,4,32,.04);
+}
+
+/* ── Body split ── */
+.body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Sidebar ── */
+.sidebar {
+  width: var(--sidebar); flex-shrink: 0;
+  background: var(--white);
+  border-right: 1px solid var(--gray-pl);
+  display: flex; flex-direction: column;
+}
+
+.sb-head {
+  height: 40px; flex-shrink: 0;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 14px;
+  border-bottom: 2px solid var(--red);
+}
+.sb-head-text {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--red);
+}
+
+.sb-hint {
+  padding: 6px 14px;
+  font-size: 11px; color: var(--gray-dk);
+  background: var(--gray-bg);
+  border-bottom: 1px solid var(--gray-pl);
+  display: flex; align-items: center; gap: 6px;
+}
+.sb-hint svg { color: var(--gray-md); flex-shrink: 0; }
+
+.lbl-list {
+  flex: 1; overflow-y: auto; padding: 8px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+
+.lbl-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: 1px;
+  background: var(--white);
+  border: 1px solid transparent;
+  cursor: grab; user-select: none;
+  transition: all .13s;
+}
+.lbl-item:hover {
+  background: var(--gray-bg);
+  border-color: var(--gray-pl);
+  transform: translateX(2px);
+}
+.lbl-item:active { cursor: grabbing; opacity: .7; }
+
+.lbl-color-bar {
+  width: 4px; height: 28px; border-radius: 1px; flex-shrink: 0;
+}
+.lbl-name { font-size: 12px; font-weight: 500; color: var(--dark); flex: 1; }
+.lbl-grip { font-size: 13px; color: var(--gray-lt); }
+
+/* ── Image area ── */
+.img-area {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  padding: 20px; background: var(--gray-bg);
+  overflow: hidden; position: relative;
+}
+
+/* Drop zone */
+.dz {
+  width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--gray-lt); border-radius: 2px;
+  background: var(--white); cursor: pointer;
+  transition: all .18s;
+}
+.dz:hover, .dz.over {
+  border-color: var(--red); background: rgba(224,4,32,.018);
+}
+.dz-inner { text-align: center; color: var(--gray-md); pointer-events: none; }
+.dz-inner svg { display: block; margin: 0 auto 14px; opacity: .35; }
+.dz-inner p { font-size: 14px; color: var(--gray-dk); margin-bottom: 4px; font-weight: 400; }
+.dz-inner small { font-size: 11px; color: var(--gray-md); }
+
+.btn-upload {
+  display: inline-block; margin-top: 18px;
+  padding: 9px 24px; font-size: 12px; font-weight: 700;
+  letter-spacing: 1.5px; text-transform: uppercase;
+  background: var(--red); color: var(--white);
+  border: none; border-radius: 2px; cursor: pointer;
+  transition: background .15s; pointer-events: all;
+}
+.btn-upload:hover { background: var(--red-dk); }
+
+/* Image canvas */
+.img-canvas { position: relative; display: none; }
+.img-canvas.on { display: inline-block; }
+.img-canvas img {
+  display: block; max-width: 100%;
+  max-height: calc(100vh - var(--hdr-h) - var(--tab-h) - var(--ftr-h) - 40px);
+  border-radius: 1px;
+  box-shadow: 0 2px 20px rgba(49,52,58,.22), 0 1px 4px rgba(49,52,58,.18);
+  user-select: none; pointer-events: none; -webkit-user-drag: none;
+}
+
+.img-actions {
+  position: absolute; top: 8px; right: 8px;
+  display: flex; gap: 5px;
+}
+.img-btn {
+  padding: 5px 12px; font-size: 11px; font-weight: 600;
+  letter-spacing: .4px; border-radius: 2px; cursor: pointer;
+  background: rgba(49,52,58,.8); color: rgba(255,255,255,.9);
+  border: 1px solid rgba(255,255,255,.25);
+  backdrop-filter: blur(6px); transition: all .15s;
+}
+.img-btn:hover { background: var(--red); border-color: var(--red); color: var(--white); }
+
+/* ══════════════════════════════════════════
+   PLACED LABELS
+══════════════════════════════════════════ */
+.placed {
+  position: absolute; display: flex; align-items: center; gap: 5px;
+  padding: 4px 9px 4px 5px; border-radius: 2px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .6px;
+  text-transform: uppercase; color: var(--white);
+  cursor: move; user-select: none; white-space: nowrap;
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: 0 2px 8px rgba(0,0,0,.45), 0 1px 2px rgba(0,0,0,.3);
+  transform: translate(-50%,-50%); z-index: 10;
+}
+.placed:hover { box-shadow: 0 4px 14px rgba(0,0,0,.6); z-index: 20; }
+.placed:hover .placed-del { opacity: 1; }
+
+.placed-mark {
+  width: 7px; height: 7px; border-radius: 1px;
+  background: rgba(255,255,255,.85); flex-shrink: 0;
+}
+.placed-del {
+  position: absolute; top: -7px; right: -7px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: var(--dark); border: 1.5px solid rgba(255,255,255,.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; cursor: pointer; opacity: 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,.5); transition: opacity .13s; z-index: 30;
+}
+.placed-del:hover { background: var(--red); border-color: var(--red); }
+
+/* Severity badge floating above placed label */
+.sev-badge {
+  position: absolute; bottom: calc(100% + 3px); left: 0;
+  font-size: 8px; font-weight: 800; letter-spacing: 1px;
+  text-transform: uppercase; padding: 2px 6px;
+  border-radius: 1px; color: var(--white); white-space: nowrap;
+  pointer-events: none;
+}
+.sev-c { background: #E00420; }
+.sev-m { background: #C67800; }
+.sev-l { background: #27703A; }
+
+/* ── Validation modal ── */
+.val-modal { width: 460px; }
+
+.val-preview {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; margin-bottom: 18px;
+  background: var(--gray-bg); border: 1px solid var(--gray-pl);
+  border-radius: 2px;
+}
+.val-preview-bar { width: 5px; height: 34px; border-radius: 1px; flex-shrink: 0; }
+.val-preview-info { display: flex; flex-direction: column; gap: 2px; }
+.val-preview-label { font-size: 10px; color: var(--gray-dk); text-transform: uppercase; letter-spacing: 1px; }
+.val-preview-name { font-size: 15px; font-weight: 700; color: var(--dark); letter-spacing: .5px; text-transform: uppercase; }
+
+.val-question {
+  font-size: 12px; color: var(--gray-dk); margin-bottom: 12px; line-height: 1.5;
+}
+
+.sev-opts { display: flex; flex-direction: column; gap: 7px; }
+
+.sev-opt {
+  display: flex; align-items: center; gap: 14px;
+  padding: 11px 14px; border-radius: 2px;
+  border: 2px solid var(--gray-pl); background: var(--gray-bg);
+  cursor: pointer; transition: all .15s; user-select: none;
+}
+.sev-opt:hover { border-color: var(--gray-md); background: var(--white); }
+.sev-opt.selected { background: var(--white); }
+.sev-opt.sev-c-opt        { --sev-color: #E00420; }
+.sev-opt.sev-c-opt.selected { border-color: #E00420; }
+.sev-opt.sev-m-opt        { --sev-color: #C67800; }
+.sev-opt.sev-m-opt.selected { border-color: #C67800; }
+.sev-opt.sev-l-opt        { --sev-color: #27703A; }
+.sev-opt.sev-l-opt.selected { border-color: #27703A; }
+
+.sev-dot {
+  width: 14px; height: 14px; border-radius: 2px;
+  background: var(--sev-color); flex-shrink: 0;
+}
+.sev-opt-info strong {
+  display: block; font-size: 13px; font-weight: 700;
+  color: var(--sev-color);
+}
+.sev-opt-info small { font-size: 11px; color: var(--gray-dk); }
+
+.val-actions {
+  display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px;
+  padding-top: 16px; border-top: 1px solid var(--gray-pl);
+}
+.btn-val-cancel {
+  padding: 9px 20px; background: transparent;
+  border: 1px solid var(--gray-lt); border-radius: 2px;
+  color: var(--gray-dk); font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: all .15s; font-family: inherit;
+}
+.btn-val-cancel:hover { border-color: var(--gray-md); color: var(--dark); }
+.btn-val-confirm {
+  padding: 9px 24px; background: var(--red); color: var(--white);
+  border: none; border-radius: 2px; font-size: 12px; font-weight: 700;
+  letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+  transition: background .15s; font-family: inherit;
+}
+.btn-val-confirm:hover:not([disabled]) { background: var(--red-dk); }
+.btn-val-confirm[disabled] {
+  background: var(--gray-lt); color: var(--gray-md); cursor: not-allowed;
+}
+
+/* ══════════════════════════════════════════
+   EVALUATION PANEL
+══════════════════════════════════════════ */
+.eval-panel {
+  position: fixed; right: 0;
+  top: calc(var(--hdr-h) + var(--tab-h));
+  bottom: var(--ftr-h); width: 296px; z-index: 150;
+  background: var(--white); border-left: 1px solid var(--gray-pl);
+  display: flex; flex-direction: column;
+  box-shadow: -4px 0 24px rgba(0,0,0,.14);
+  transform: translateX(100%); transition: transform .25s ease;
+}
+.eval-panel.open { transform: translateX(0); }
+
+.eval-hdr {
+  height: 44px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px; background: var(--dark); border-bottom: 2px solid var(--red);
+}
+.eval-hdr-title { font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--white); }
+.eval-close {
+  width: 24px; height: 24px; border-radius: 1px; border: none;
+  background: rgba(255,255,255,.1); color: var(--gray-lt);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; cursor: pointer; transition: all .15s;
+}
+.eval-close:hover { background: var(--red); color: white; }
+
+.eval-tabs { display: flex; flex-shrink: 0; border-bottom: 1px solid var(--gray-pl); }
+.eval-tab {
+  flex: 1; height: 34px; font-size: 11px; font-weight: 600;
+  color: var(--gray-dk); background: var(--gray-bg);
+  border: none; border-bottom: 2px solid transparent;
+  cursor: pointer; transition: all .15s; font-family: inherit;
+}
+.eval-tab:hover { color: var(--dark); background: var(--white); }
+.eval-tab.active { color: var(--dark); background: var(--white); border-bottom-color: var(--red); }
+
+.eval-body { flex: 1; overflow-y: auto; padding: 10px; }
+
+.eval-lbl-row {
+  padding: 9px 10px; margin-bottom: 6px;
+  background: var(--gray-bg); border: 1px solid var(--gray-pl); border-radius: 2px;
+}
+.eval-lbl-top { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.eval-lbl-bar { width: 4px; height: 30px; border-radius: 1px; flex-shrink: 0; }
+.eval-lbl-name { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--dark); }
+.eval-lbl-sev { font-size: 10px; color: var(--gray-dk); margin-top: 2px; }
+.eval-lbl-btns { display: flex; gap: 5px; }
+.ebtn {
+  flex: 1; padding: 5px 4px; font-size: 11px; font-weight: 700;
+  border-radius: 1px; border: 1.5px solid; cursor: pointer;
+  transition: all .15s; font-family: inherit;
+}
+.ebtn-v { color: #27703A; border-color: #27703A; background: transparent; }
+.ebtn-v:hover, .ebtn-v.on { background: #27703A; color: white; }
+.ebtn-i { color: var(--red); border-color: var(--red); background: transparent; }
+.ebtn-i:hover, .ebtn-i.on { background: var(--red); color: white; }
+
+.eval-missed-hint {
+  padding: 9px 10px; margin-bottom: 10px; border-radius: 2px;
+  font-size: 11px; color: var(--gray-dk); line-height: 1.5;
+  background: rgba(198,120,0,.07); border: 1px solid rgba(198,120,0,.22);
+}
+.missed-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; margin-bottom: 6px;
+  background: rgba(198,120,0,.06); border: 1px solid rgba(198,120,0,.22);
+  border-radius: 2px;
+}
+.missed-num {
+  width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0;
+  background: #C67800; color: white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+}
+.missed-input {
+  flex: 1; background: transparent; border: none;
+  color: var(--dark); font-size: 11px; font-family: inherit; outline: none;
+  border-bottom: 1px solid transparent; transition: border-color .15s;
+}
+.missed-input:focus { border-color: #C67800; }
+.missed-input::placeholder { color: var(--gray-lt); }
+
+.eval-summary { flex-shrink: 0; background: var(--dark); border-top: 2px solid var(--red); padding: 12px 14px; }
+.eval-score-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 9px; }
+.eval-score-lbl { font-size: 9px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gray-dk); }
+.eval-score-val { font-size: 28px; font-weight: 900; color: var(--white); line-height: 1; }
+.eval-score-val.good { color: #4CAF50; }
+.eval-score-val.mid  { color: #FFC107; }
+.eval-score-val.bad  { color: #FF5252; }
+.eval-stats { display: flex; gap: 5px; }
+.eval-stat { flex: 1; padding: 7px 4px; background: rgba(255,255,255,.06); border-radius: 2px; text-align: center; }
+.eval-stat-n { display: block; font-size: 18px; font-weight: 700; color: var(--white); }
+.eval-stat-l { display: block; font-size: 9px; letter-spacing: .5px; text-transform: uppercase; color: var(--gray-dk); margin-top: 1px; }
+.eval-stat.t-v .eval-stat-n { color: #4CAF50; }
+.eval-stat.t-i .eval-stat-n { color: #FF5252; }
+.eval-stat.t-m .eval-stat-n { color: #FFC107; }
+
+/* Placed label validation status rings */
+.placed.s-valid   { box-shadow: 0 0 0 2.5px #27703A, 0 2px 8px rgba(0,0,0,.5); }
+.placed.s-invalid { opacity: .5; box-shadow: 0 0 0 2.5px #E00420, 0 2px 8px rgba(0,0,0,.5); }
+.placed-vstatus {
+  position: absolute; bottom: calc(100% + 3px); right: 0;
+  font-size: 8px; font-weight: 800; padding: 2px 5px;
+  border-radius: 1px; color: white; pointer-events: none; white-space: nowrap;
+}
+.s-valid   .placed-vstatus { background: #27703A; }
+.s-invalid .placed-vstatus { background: #E00420; }
+
+/* Missed point markers on image */
+.missed-marker {
+  position: absolute; transform: translate(-50%,-50%); z-index: 15;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.missed-ring {
+  width: 30px; height: 30px; border-radius: 50%;
+  border: 2.5px dashed #C67800; background: rgba(198,120,0,.18);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 900; color: #C67800; cursor: default;
+}
+.missed-tag {
+  background: #C67800; color: white; font-size: 9px; font-weight: 700;
+  letter-spacing: .5px; padding: 2px 7px; border-radius: 1px; white-space: nowrap;
+}
+.missed-del-btn {
+  position: absolute; top: -5px; right: -5px;
+  width: 15px; height: 15px; border-radius: 50%; padding: 0;
+  background: var(--dark); color: white; border: 1px solid rgba(255,255,255,.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; cursor: pointer; opacity: 0; transition: opacity .13s;
+}
+.missed-marker:hover .missed-del-btn { opacity: 1; }
+
+/* Evaluate button */
+.img-btn-eval { background: rgba(224,4,32,.82) !important; }
+.img-btn-eval:hover { background: var(--red-dk) !important; }
+
+/* Crosshair cursor when adding missed points */
+.img-canvas.missed-mode { cursor: crosshair; }
+.img-canvas.missed-mode .placed { cursor: default; }
+
+/* ══════════════════════════════════════════
+   FOOTER
+══════════════════════════════════════════ */
+.footer {
+  height: var(--ftr-h); flex-shrink: 0;
+  background: var(--dark); border-top: 1px solid rgba(255,255,255,.07);
+  display: flex; align-items: center;
+  justify-content: space-between; padding: 0 16px;
+}
+.footer-l { display: flex; align-items: center; gap: 10px; }
+.footer-sep { color: var(--red); font-size: 8px; }
+.footer-text { font-size: 11px; color: var(--gray-md); letter-spacing: .3px; }
+.footer-r { font-size: 11px; color: var(--gray-dk); }
+
+/* ══════════════════════════════════════════
+   MODAL
+══════════════════════════════════════════ */
+.overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(49,52,58,.55);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none; transition: opacity .2s;
+}
+.overlay.on { opacity: 1; pointer-events: all; }
+
+.modal {
+  background: var(--white);
+  box-shadow: 0 8px 48px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.12);
+  border-radius: 2px;
+  width: 530px; max-width: 93vw; max-height: 84vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.modal-hdr {
+  height: 48px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 20px;
+  background: var(--dark); border-bottom: 3px solid var(--red);
+}
+.modal-hdr h2 {
+  font-size: 12px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+  color: var(--white); display: flex; align-items: center; gap: 9px;
+}
+.modal-x {
+  width: 26px; height: 26px; border-radius: 1px;
+  background: rgba(255,255,255,.09);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; cursor: pointer; color: var(--gray-lt);
+  transition: all .15s;
+}
+.modal-x:hover { background: var(--red); color: var(--white); }
+
+.modal-body { padding: 22px; overflow-y: auto; flex: 1; }
+
+.modal-sec { margin-bottom: 26px; }
+.modal-sec h3 {
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 2.5px; text-transform: uppercase;
+  color: var(--gray-dk); margin-bottom: 10px;
+  padding-bottom: 7px; border-bottom: 1px solid var(--gray-pl);
+}
+
+/* Scenario rows in modal */
+.mscen-list { display: flex; flex-direction: column; gap: 6px; }
+.mscen-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px;
+  background: var(--gray-bg); border: 1px solid var(--gray-pl);
+  border-radius: 2px;
+}
+.mscen-ico { font-size: 12px; color: var(--gray-md); flex-shrink: 0; }
+.mscen-input {
+  flex: 1; background: transparent; border: none;
+  color: var(--dark); font-size: 13px;
+  font-family: inherit; outline: none;
+  border-bottom: 1px solid transparent; transition: border-color .15s;
+}
+.mscen-input:focus { border-color: var(--red); }
+.mscen-status { font-size: 10px; font-weight: 600; letter-spacing: .5px; flex-shrink: 0; }
+
+.btn-del {
+  background: transparent; border: none;
+  color: var(--gray-md); cursor: pointer;
+  padding: 2px 7px; border-radius: 1px;
+  font-size: 13px; transition: all .13s; flex-shrink: 0;
+}
+.btn-del:hover { background: rgba(224,4,32,.1); color: var(--red); }
+
+.btn-add-row {
+  margin-top: 8px; width: 100%; padding: 8px 16px;
+  background: transparent; border: 1px dashed var(--gray-lt);
+  border-radius: 2px; color: var(--gray-dk);
+  font-size: 12px; font-weight: 500; letter-spacing: .5px;
+  cursor: pointer; transition: all .15s; font-family: inherit;
+}
+.btn-add-row:hover {
+  border-color: var(--red); color: var(--red);
+  background: rgba(224,4,32,.04);
+}
+
+/* Label rows in modal */
+.mlbl-list { display: flex; flex-direction: column; gap: 6px; }
+.mlbl-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 12px;
+  background: var(--gray-bg); border: 1px solid var(--gray-pl);
+  border-radius: 2px;
+}
+.mlbl-color {
+  width: 30px; height: 22px;
+  border: 1px solid var(--gray-pl); border-radius: 1px;
+  background: none; cursor: pointer; padding: 0;
+}
+.mlbl-input {
+  flex: 1; background: transparent; border: none;
+  color: var(--dark); font-size: 13px;
+  font-family: inherit; outline: none;
+  border-bottom: 1px solid transparent; transition: border-color .15s;
+}
+.mlbl-input:focus { border-color: var(--red); }
+
+/* ══════════════════════════════════════════
+   RESPONSIVE — TABLET  (768 – 1023 px)
+══════════════════════════════════════════ */
+@media (max-width: 1023px) {
+  :root { --sidebar: 196px; }
+
+  .hdr-appname           { display: none; }
+  .bosch-oval-xs         { width: 46px; }
+  .eval-panel            { width: 268px; }
+
+  .lbl-list              { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .lbl-item              { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px; min-height: 58px; }
+  .lbl-color-bar         { width: 100%; height: 3px; }
+  .lbl-grip              { display: none; }
+  .lbl-name              { font-size: 11px; }
+}
+
+/* ══════════════════════════════════════════
+   RESPONSIVE — MOBILE  (≤ 767 px)
+══════════════════════════════════════════ */
+@media (max-width: 767px) {
+  :root { --hdr-h: 48px; --tab-h: 40px; --ftr-h: 30px; }
+
+  /* ── Welcome ── */
+  .bosch-oval-lg         { width: 140px; }
+  .w-appname             { font-size: 18px; }
+  .w-sub                 { font-size: 9.5px; letter-spacing: 2px; }
+  .w-center              { gap: 14px; }
+  #btn-start             { padding: 12px 36px; font-size: 12px; width: 80vw; max-width: 300px; }
+  .w-footer span:last-child { display: none; }
+  .w-settings-btn        { bottom: calc(var(--ftr-h) + 10px); right: 12px; width: 36px; height: 36px; }
+
+  /* ── Header ── */
+  .hdr                   { gap: 8px; padding: 0 10px; }
+  .hdr-appname           { display: none; }
+  .hdr-tag               { display: none; }
+  .hdr-vsep              { display: none; }
+  .bosch-oval-xs         { width: 36px; }
+  .icon-btn              { width: 32px; height: 32px; }
+
+  /* ── Tabs ── */
+  .tabs                  { padding: 0 8px; height: var(--tab-h); gap: 3px; }
+  .tab                   { padding: 0 10px; font-size: 11px; }
+  .btn-add-tab           { padding: 0 9px; font-size: 11px; }
+
+  /* ── Sidebar: bottom drawer ── */
+  .sidebar {
+    position: fixed;
+    bottom: var(--ftr-h); left: 0; right: 0;
+    width: 100% !important; height: 52vh;
+    border-right: none; border-top: 3px solid var(--red);
+    box-shadow: 0 -6px 28px rgba(0,0,0,.22);
+    transform: translateY(110%);
+    transition: transform .3s cubic-bezier(.4,0,.2,1);
+    z-index: 80;
+  }
+  .sidebar.sb-open       { transform: translateY(0); }
+  .lbl-list              { display: grid; grid-template-columns: repeat(2,1fr); gap: 4px; padding: 8px; overflow-y: auto; }
+  .lbl-item              { flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px 8px; min-height: 60px; }
+  .lbl-color-bar         { width: 100%; height: 3px; }
+  .lbl-grip              { display: none; }
+  .lbl-name              { font-size: 11px; }
+
+  /* ── Sidebar backdrop ── */
+  .sb-backdrop           { display: block !important; }
+
+  /* ── Image area ── */
+  .img-area              { padding: 10px; }
+  .img-canvas img        { max-height: calc(100vh - var(--hdr-h) - var(--tab-h) - var(--ftr-h) - 20px); }
+  .img-actions           { flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
+  .img-btn               { padding: 5px 8px; font-size: 10px; }
+
+  /* ── Drop zone ── */
+  .dz-inner svg          { width: 44px; height: 44px; }
+  .dz-inner p            { font-size: 13px; }
+  .btn-upload            { padding: 9px 18px; font-size: 11px; }
+
+  /* ── Placed labels ── */
+  .placed                { font-size: 9px; padding: 3px 7px 3px 4px; gap: 4px; }
+  .sev-badge             { font-size: 7px; padding: 1px 4px; }
+  .placed-mark           { width: 6px; height: 6px; }
+  .placed-del            { width: 14px; height: 14px; top: -6px; right: -6px; font-size: 7px; }
+
+  /* Mobile selected-label chip */
+  .mobile-chip           { display: flex !important; }
+
+  /* ── Evaluation panel: full-width bottom sheet ── */
+  .eval-panel {
+    width: 100% !important;
+    top: auto; bottom: var(--ftr-h); height: 64vh;
+    transform: translateY(110%);
+    transition: transform .3s cubic-bezier(.4,0,.2,1);
+    border-left: none; border-top: 3px solid var(--red);
+    box-shadow: 0 -6px 28px rgba(0,0,0,.2);
+  }
+  .eval-panel.open       { transform: translateX(0) translateY(0); }
+
+  /* ── Modals ── */
+  .modal, .val-modal     { width: 96vw; max-width: none; max-height: 88vh; border-radius: 4px 4px 0 0; }
+  .overlay               { align-items: flex-end; }
+  .sev-opt               { padding: 9px 12px; }
+
+  /* ── Footer ── */
+  .footer                { padding: 0 12px; }
+  .footer-r              { display: none; }
+  .footer-sep            { display: none; }
+  .footer-text           { font-size: 10px; }
+
+  /* ── Validation modal ── */
+  .val-actions           { flex-direction: column; gap: 8px; }
+  .btn-val-cancel,
+  .btn-val-confirm       { width: 100%; padding: 12px; font-size: 13px; }
+
+  /* ── Sidebar toggle button (shown only on mobile) ── */
+  .btn-sb-toggle         { display: flex !important; }
+}
+
+/* Sidebar backdrop (hidden on desktop) */
+.sb-backdrop {
+  display: none; position: fixed; inset: 0; z-index: 79;
+  background: rgba(0,0,0,.35); backdrop-filter: blur(2px);
+}
+
+/* Mobile selected-label chip (hidden on desktop) */
+.mobile-chip {
+  display: none;
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  z-index: 30; align-items: center; gap: 8px;
+  background: var(--dark); color: var(--white);
+  padding: 7px 14px 7px 8px; border-radius: 20px;
+  font-size: 11px; font-weight: 700; letter-spacing: .5px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  cursor: pointer; user-select: none;
+  border: 1.5px solid rgba(255,255,255,.2);
+}
+.mobile-chip-dot  { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.mobile-chip-text { text-transform: uppercase; }
+.mobile-chip-x    { margin-left: 4px; opacity: .6; font-size: 10px; }
+
+/* Sidebar toggle in tab bar (hidden on desktop) */
+.btn-sb-toggle {
+  display: none; align-items: center; gap: 5px;
+  align-self: center; height: 26px; padding: 0 12px;
+  background: var(--dark); border: none; border-radius: 1px;
+  color: var(--white); font-size: 11px; font-weight: 600;
+  cursor: pointer; transition: all .15s; margin-bottom: 4px;
+  font-family: inherit; white-space: nowrap; flex-shrink: 0;
+}
+.btn-sb-toggle:hover, .btn-sb-toggle.active { background: var(--red); }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════
+     SVG SYMBOL LIBRARY
+════════════════════════════════════════ -->
+<svg width="0" height="0" style="position:absolute;overflow:hidden">
+  <defs>
+
+    <!-- Bosch oval logo -->
+    <symbol id="bosch-logo" viewBox="0 0 220 72">
+      <!-- Red oval -->
+      <rect x="1"  y="1"  width="218" height="70" rx="35" fill="#E00420"/>
+      <!-- Inner white ring -->
+      <rect x="5"  y="5"  width="210" height="62" rx="31" fill="none"
+            stroke="white" stroke-width="2.8"/>
+      <!-- Wordmark -->
+      <text x="110" y="50" text-anchor="middle" fill="white"
+        font-family="'Arial Black','Arial',sans-serif"
+        font-size="30" font-weight="900" letter-spacing="7">BOSCH</text>
+    </symbol>
+
+    <!-- Settings / gear icon (Bosch line style) -->
+    <symbol id="ic-gear" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"
+        d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06
+           a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09
+           A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83
+           l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09
+           A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83
+           l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09
+           a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83
+           l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09
+           a1.65 1.65 0 00-1.51 1z"/>
+    </symbol>
+
+    <!-- Arrow up (drag hint) -->
+    <symbol id="ic-arrow-up" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.8"
+        stroke-linecap="round" stroke-linejoin="round"
+        d="M7 11l5-5 5 5M7 17l5-5 5 5"/>
+    </symbol>
+
+    <!-- Home icon (Bosch line style) -->
+    <symbol id="ic-home" viewBox="0 0 24 24">
+      <path fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"
+        d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1H5a1 1 0 01-1-1V10.5z"/>
+      <path fill="none" stroke="currentColor" stroke-width="1.7"
+        stroke-linecap="round" stroke-linejoin="round"
+        d="M9 21V13h6v8"/>
+    </symbol>
+
+  </defs>
+</svg>
+
+<!-- ════════════════════════════════════════
+     WELCOME SCREEN
+════════════════════════════════════════ -->
+<div id="welcome">
+  <div class="w-stripe"></div>
+  <div class="w-pattern"></div>
+
+  <div class="w-center">
+    <svg class="bosch-oval-lg" viewBox="0 0 220 72"><use href="#bosch-logo"/></svg>
+    <div class="w-divider"></div>
+    <div class="w-appname">
+      TPM <strong>Inspeção de Cenários</strong>
+    </div>
+    <div class="w-sub">Sistema de Etiquetagem Industrial</div>
+    <button id="btn-start" onclick="startApp()">Iniciar</button>
+  </div>
+
+  <div class="w-settings-btn" onclick="openModal()" title="Configurações">
+    <svg width="18" height="18"><use href="#ic-gear"/></svg>
+  </div>
+
+  <div class="w-footer">
+    <span>© Robert Bosch Ltda. — Uso interno</span>
+    <span>TPM Inspeção de Cenários v1.0</span>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     APP SCREEN
+════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- Header -->
+  <div class="hdr">
+    <div class="icon-btn" onclick="goHome()" title="Tela Inicial">
+      <svg width="17" height="17"><use href="#ic-home"/></svg>
+    </div>
+    <div class="hdr-vsep"></div>
+    <svg class="bosch-oval-xs" viewBox="0 0 220 72"><use href="#bosch-logo"/></svg>
+    <div class="hdr-vsep"></div>
+    <span class="hdr-appname">Inspeção de Cenários</span>
+    <span class="hdr-tag">TPM</span>
+    <div class="spacer"></div>
+    <div class="icon-btn" onclick="openModal()" title="Configurações">
+      <svg width="17" height="17"><use href="#ic-gear"/></svg>
+    </div>
+  </div>
+
+  <!-- Scenario Tabs -->
+  <div class="tabs" id="tabs">
+    <!-- Mobile sidebar toggle (visible only on mobile via CSS) -->
+    <button class="btn-sb-toggle" id="btn-sb-toggle"
+            onclick="toggleSidebar()" title="Etiquetas TPM">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+           stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <rect x="3" y="6" width="7" height="7" rx="1"/>
+        <rect x="14" y="6" width="7" height="7" rx="1"/>
+        <rect x="3" y="15" width="7" height="7" rx="1"/>
+        <rect x="14" y="15" width="7" height="7" rx="1"/>
+      </svg>
+      Etiquetas
+    </button>
+    <button class="btn-add-tab" id="btn-add-tab"
+            onclick="addScenario()" title="Novo cenário">+ Novo Cenário</button>
+  </div>
+
+  <!-- Main body -->
+  <div class="body">
+
+    <!-- Sidebar: TPM label palette -->
+    <div class="sidebar">
+      <div class="sb-head">
+        <span class="sb-head-text">Etiquetas TPM</span>
+      </div>
+      <div class="sb-hint">
+        <svg width="12" height="12"><use href="#ic-arrow-up"/></svg>
+        Arraste até a imagem
+      </div>
+      <div class="lbl-list" id="lbl-list"></div>
+    </div>
+
+    <!-- Image work area -->
+    <div class="img-area" id="img-area">
+
+      <!-- Empty state: drop zone -->
+      <div class="dz" id="dz" onclick="triggerFile()"
+           title="Clique ou arraste uma imagem">
+        <div class="dz-inner">
+          <svg width="58" height="58" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+            <rect x="3" y="3" width="18" height="18" rx="1.5"/>
+            <circle cx="8.5" cy="8.5" r="1.5"/>
+            <polyline points="21 15 16 10 5 21"/>
+          </svg>
+          <p>Arraste uma imagem de cenário aqui</p>
+          <small>JPG · PNG · WEBP · BMP</small><br>
+          <button class="btn-upload"
+                  onclick="event.stopPropagation();triggerFile()">
+            Selecionar Arquivo
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile: selected label chip (tap image to place) -->
+      <div class="mobile-chip" id="mobile-chip" onclick="clearMobileSelection()">
+        <div class="mobile-chip-dot" id="mobile-chip-dot"></div>
+        <span class="mobile-chip-text" id="mobile-chip-text"></span>
+        <span class="mobile-chip-x">✕ cancelar</span>
+      </div>
+
+      <!-- Image + placed labels -->
+      <div class="img-canvas" id="img-canvas">
+        <img id="the-img" src="" alt="Cenário TPM" draggable="false">
+        <div class="img-actions">
+          <button class="img-btn img-btn-eval" onclick="openEvaluation()">⊙ Avaliar Cenário</button>
+          <button class="img-btn" onclick="changeImage()">↺ Trocar Imagem</button>
+          <button class="img-btn" onclick="clearLabels()">✕ Limpar Etiquetas</button>
+        </div>
+        <!-- .placed elements injected here -->
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── Evaluation Panel (fixed right drawer) ── -->
+  <div class="eval-panel" id="eval-panel">
+
+    <div class="eval-hdr">
+      <span class="eval-hdr-title">Avaliação de Conformidade</span>
+      <button class="eval-close" onclick="closeEvaluation()">✕</button>
+    </div>
+
+    <div class="eval-tabs">
+      <button class="eval-tab active" id="eval-tab-validate"
+              onclick="setEvalTab('validate')">✓ Validar Etiquetas</button>
+      <button class="eval-tab" id="eval-tab-missed"
+              onclick="setEvalTab('missed')">⊕ Pontos Perdidos</button>
+    </div>
+
+    <div class="eval-body" id="eval-validate-body">
+      <div id="eval-lbl-list"></div>
+    </div>
+
+    <div class="eval-body" id="eval-missed-body" style="display:none">
+      <div class="eval-missed-hint">
+        🖱 Clique na imagem para marcar pontos de problema não identificados pelo inspetor.
+      </div>
+      <div id="eval-missed-list"></div>
+    </div>
+
+    <div class="eval-summary">
+      <div class="eval-score-row">
+        <span class="eval-score-lbl">Conformidade</span>
+        <span class="eval-score-val" id="eval-score">—</span>
+      </div>
+      <div class="eval-stats">
+        <div class="eval-stat t-v">
+          <span class="eval-stat-n" id="stat-valid">0</span>
+          <span class="eval-stat-l">Válidas</span>
+        </div>
+        <div class="eval-stat t-i">
+          <span class="eval-stat-n" id="stat-invalid">0</span>
+          <span class="eval-stat-l">Inválidas</span>
+        </div>
+        <div class="eval-stat t-m">
+          <span class="eval-stat-n" id="stat-missed">0</span>
+          <span class="eval-stat-l">Perdidos</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-l">
+      <svg class="bosch-oval-xs" viewBox="0 0 220 72"><use href="#bosch-logo"/></svg>
+      <span class="footer-sep">●</span>
+      <span class="footer-text">TPM Inspeção de Cenários</span>
+    </div>
+    <div class="footer-r">© Robert Bosch Ltda. — Uso interno</div>
+  </div>
+
+</div>
+
+<!-- Sidebar backdrop (mobile) -->
+<div class="sb-backdrop" id="sb-backdrop" onclick="closeSidebar()"></div>
+
+<input type="file" id="file-input" accept="image/*">
+
+<!-- ════════════════════════════════════════
+     SETTINGS MODAL
+════════════════════════════════════════ -->
+<div class="overlay" id="overlay" onclick="bgClose(event)">
+  <div class="modal">
+    <div class="modal-hdr">
+      <h2>
+        <svg width="14" height="14"><use href="#ic-gear"/></svg>
+        Configurações
+      </h2>
+      <div class="modal-x" onclick="closeModal()">✕</div>
+    </div>
+    <div class="modal-body">
+
+      <div class="modal-sec">
+        <h3>Cenários de Inspeção</h3>
+        <div class="mscen-list" id="mscen-list"></div>
+        <button class="btn-add-row" onclick="addScenario()">
+          + Adicionar Cenário
+        </button>
+      </div>
+
+      <div class="modal-sec">
+        <h3>Etiquetas TPM</h3>
+        <div class="mlbl-list" id="mlbl-list"></div>
+        <button class="btn-add-row" onclick="addLabelType()">
+          + Adicionar Etiqueta
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     VALIDATION MODAL
+════════════════════════════════════════ -->
+<div class="overlay" id="val-overlay">
+  <div class="modal val-modal">
+    <div class="modal-hdr">
+      <h2>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+             style="vertical-align:middle;margin-right:7px">
+          <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        Validar Etiqueta
+      </h2>
+      <div class="modal-x" onclick="cancelDrop()">✕</div>
+    </div>
+    <div class="modal-body">
+
+      <!-- Label preview -->
+      <div class="val-preview">
+        <div class="val-preview-bar" id="val-bar"></div>
+        <div class="val-preview-info">
+          <span class="val-preview-label">Tipo de anomalia</span>
+          <span class="val-preview-name" id="val-name">—</span>
+        </div>
+      </div>
+
+      <p class="val-question">
+        Confirme que este ponto apresenta um problema real
+        e selecione o grau de severidade:
+      </p>
+
+      <div class="sev-opts">
+        <div class="sev-opt sev-c-opt" onclick="setSev('c')">
+          <div class="sev-dot"></div>
+          <div class="sev-opt-info">
+            <strong>Crítico</strong>
+            <small>Parada imediata ou risco de segurança</small>
+          </div>
+        </div>
+        <div class="sev-opt sev-m-opt" onclick="setSev('m')">
+          <div class="sev-dot"></div>
+          <div class="sev-opt-info">
+            <strong>Moderado</strong>
+            <small>Requer ação planejada em breve</small>
+          </div>
+        </div>
+        <div class="sev-opt sev-l-opt" onclick="setSev('l')">
+          <div class="sev-dot"></div>
+          <div class="sev-opt-info">
+            <strong>Leve</strong>
+            <small>Monitorar e incluir no plano de manutenção</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="val-actions">
+        <button class="btn-val-cancel" onclick="cancelDrop()">Cancelar</button>
+        <button class="btn-val-confirm" id="btn-val-confirm"
+                onclick="confirmDrop()" disabled>
+          Confirmar Etiqueta
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════ -->
+<script>
+// ── Responsive helpers ─────────────────────
+const isMobile = () => window.innerWidth <= 767;
+
+// ── State ──────────────────────────────────
+let scenarios = [{ id:1, name:'Cenário 1', img:null, labels:[] }];
+let curId     = 1;
+let nextSid   = 2;
+let nextLid   = 1;
+let nextTid   = 11;
+
+// Bosch-aligned industrial color palette for labels
+let labelTypes = [
+  { id:1,  name:'Vazamento',           color:'#C0420A' },
+  { id:2,  name:'Ruído Anormal',       color:'#0066A1' },
+  { id:3,  name:'Vibração',            color:'#6B35A0' },
+  { id:4,  name:'Sujeira',             color:'#27703A' },
+  { id:5,  name:'Folga',               color:'#A07000' },
+  { id:6,  name:'Corrosão',            color:'#7A2100' },
+  { id:7,  name:'Desgaste',            color:'#4A5260' },
+  { id:8,  name:'Obstrução',           color:'#00468C' },
+  { id:9,  name:'Risco de Segurança',  color:'#E00420' },
+  { id:10, name:'Falha Elétrica',      color:'#C67800' },
+];
+
+let paletteDrag      = null;
+let movingEl         = null;
+let moveId           = null;
+let moveOx = 0, moveOy = 0;
+let pendingDrop      = null;
+let selectedSeverity = null;
+let evalMode         = false;
+let evalTab          = 'validate';
+let nextMid          = 1;
+let mobileSelection  = null; // label type selected via tap on mobile
+
+// ── Helpers ────────────────────────────────
+const cur = () => scenarios.find(s => s.id === curId);
+
+// ── Navigation ─────────────────────────────
+function startApp() {
+  document.getElementById('welcome').classList.add('out');
+  document.getElementById('app').classList.add('on');
+  renderTabs();
+  renderPalette();
+  renderScenario();
+}
+
+function goHome() {
+  document.getElementById('app').classList.remove('on');
+  document.getElementById('welcome').classList.remove('out');
+}
+
+// ── Tabs ───────────────────────────────────
+function renderTabs() {
+  const tabs   = document.getElementById('tabs');
+  const addBtn = document.getElementById('btn-add-tab');
+  tabs.querySelectorAll('.tab').forEach(t => t.remove());
+
+  scenarios.forEach(s => {
+    const t = document.createElement('div');
+    t.className = 'tab' + (s.id === curId ? ' active' : '');
+    const canClose = scenarios.length > 1;
+    t.innerHTML =
+      `<span onclick="switchTo(${s.id})">${s.name}</span>` +
+      (canClose
+        ? `<span class="tab-x" onclick="delScenario(${s.id})">✕</span>`
+        : '');
+    tabs.insertBefore(t, addBtn);
+  });
+}
+
+function switchTo(id) {
+  curId = id; renderTabs(); renderScenario();
+}
+
+// ── Scenario management ────────────────────
+function addScenario() {
+  const s = { id:nextSid++, name:`Cenário ${scenarios.length+1}`, img:null, labels:[] };
+  scenarios.push(s);
+  curId = s.id;
+  renderTabs(); renderScenario(); renderModalScenarios(); closeModal();
+}
+
+function delScenario(id) {
+  if (scenarios.length <= 1) return;
+  scenarios = scenarios.filter(s => s.id !== id);
+  if (curId === id) curId = scenarios[0].id;
+  renderTabs(); renderScenario(); renderModalScenarios();
+}
+
+function renameScenario(id, name) {
+  const s = scenarios.find(x => x.id === id);
+  if (s && name.trim()) { s.name = name.trim(); renderTabs(); }
+}
+
+function renderScenario() {
+  const s   = cur();
+  const dz  = document.getElementById('dz');
+  const ic  = document.getElementById('img-canvas');
+  const img = document.getElementById('the-img');
+
+  if (s && s.img) {
+    dz.style.display = 'none';
+    ic.style.display = 'inline-block';
+    img.src = s.img;
+    renderPlaced();
+  } else {
+    dz.style.display = '';
+    ic.style.display = 'none';
+    img.src = '';
+    clearPlaced();
+  }
+}
+
+// ── Image loading ──────────────────────────
+function triggerFile() {
+  document.getElementById('file-input').click();
+}
+
+function changeImage() {
+  cur().img = null; cur().labels = [];
+  renderScenario();
+  setTimeout(triggerFile, 50);
+}
+
+function clearLabels() {
+  if (!cur() || !cur().labels.length) return;
+  cur().labels = [];
+  renderPlaced();
+}
+
+document.getElementById('file-input').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (f) { loadImgFile(f); e.target.value = ''; }
+});
+
+function loadImgFile(file) {
+  const r = new FileReader();
+  r.onload = ev => {
+    cur().img = ev.target.result;
+    cur().labels = [];
+    renderScenario();
+  };
+  r.readAsDataURL(file);
+}
+
+// Image drag-from-OS onto drop zone
+const dz = document.getElementById('dz');
+dz.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (e.dataTransfer.types.includes('Files')) dz.classList.add('over');
+});
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('over');
+  const f = Array.from(e.dataTransfer.files)
+    .find(f => f.type.startsWith('image/'));
+  if (f) loadImgFile(f);
+});
+
+// ── Palette ────────────────────────────────
+function renderPalette() {
+  const list = document.getElementById('lbl-list');
+  list.innerHTML = '';
+  labelTypes.forEach(lt => {
+    const el = document.createElement('div');
+    el.className = 'lbl-item';
+    el.draggable = true;
+    el.innerHTML =
+      `<div class="lbl-color-bar" style="background:${lt.color}"></div>` +
+      `<span class="lbl-name">${lt.name}</span>` +
+      `<span class="lbl-grip">⠿</span>`;
+    el.addEventListener('dragstart', e => {
+      paletteDrag = lt;
+      e.dataTransfer.effectAllowed = 'copy';
+      e.dataTransfer.setData('text/plain', String(lt.id));
+    });
+    el.addEventListener('dragend', () => { paletteDrag = null; });
+
+    // Mobile: tap to select label
+    el.addEventListener('click', () => {
+      if (!isMobile()) return;
+      selectMobileLabel(lt);
+    });
+
+    list.appendChild(el);
+  });
+}
+
+// ── Drop onto image ────────────────────────
+const imgCanvas = document.getElementById('img-canvas');
+
+imgCanvas.addEventListener('dragover', e => {
+  if (!paletteDrag) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+
+imgCanvas.addEventListener('drop', e => {
+  if (!paletteDrag) return;
+  e.preventDefault();
+  const img  = document.getElementById('the-img');
+  const rect = img.getBoundingClientRect();
+  let x = ((e.clientX - rect.left) / rect.width)  * 100;
+  let y = ((e.clientY - rect.top)  / rect.height) * 100;
+  x = Math.max(1, Math.min(99, x));
+  y = Math.max(1, Math.min(99, y));
+  pendingDrop = { x, y, lt: paletteDrag };
+  paletteDrag = null;
+  openValidation();
+});
+
+// ── Placed labels ──────────────────────────
+function clearPlaced() {
+  imgCanvas.querySelectorAll('.placed').forEach(el => el.remove());
+}
+
+function renderPlaced() {
+  clearPlaced();
+  const s = cur();
+  if (!s || !s.img) return;
+
+  s.labels.forEach(lb => {
+    const el = document.createElement('div');
+    const statusCls = (evalMode && lb.status) ? ` s-${lb.status}` : '';
+    el.className = 'placed' + statusCls;
+    el.dataset.lid = lb.id;
+    el.style.cssText =
+      `background:${lb.color};` +
+      `left:${lb.x}%;top:${lb.y}%;` +
+      `position:absolute;transform:translate(-50%,-50%);`;
+    const sevClass = { c:'sev-c', m:'sev-m', l:'sev-l' }[lb.severity] || 'sev-l';
+    const sevLabel = { c:'Crítico', m:'Moderado', l:'Leve' }[lb.severity] || 'Leve';
+    const vBadge = (evalMode && lb.status)
+      ? `<div class="placed-vstatus">${lb.status === 'valid' ? '✓ VÁLIDA' : '✗ INVÁLIDA'}</div>`
+      : '';
+    el.innerHTML =
+      `<div class="sev-badge ${sevClass}">${sevLabel}</div>` +
+      `<div class="placed-mark"></div>` +
+      `<span>${lb.name}</span>` +
+      vBadge +
+      `<div class="placed-del" data-del="${lb.id}">✕</div>`;
+
+    el.addEventListener('mousedown', e => {
+      if (e.target.dataset.del) return;
+      e.preventDefault();
+      const img   = document.getElementById('the-img');
+      const lRect = el.getBoundingClientRect();
+      movingEl = el; moveId = lb.id;
+      moveOx = e.clientX - (lRect.left + lRect.width  / 2);
+      moveOy = e.clientY - (lRect.top  + lRect.height / 2);
+      el.style.zIndex = 50; el.style.opacity = '0.85';
+    });
+    imgCanvas.appendChild(el);
+  });
+}
+
+document.addEventListener('mousemove', e => {
+  if (!movingEl) return;
+  const img  = document.getElementById('the-img');
+  const rect = img.getBoundingClientRect();
+  let x = ((e.clientX - moveOx - rect.left) / rect.width)  * 100;
+  let y = ((e.clientY - moveOy - rect.top)  / rect.height) * 100;
+  x = Math.max(1, Math.min(99, x));
+  y = Math.max(1, Math.min(99, y));
+  movingEl.style.left = x + '%';
+  movingEl.style.top  = y + '%';
+  const lb = cur().labels.find(l => l.id === moveId);
+  if (lb) { lb.x = x; lb.y = y; }
+});
+
+document.addEventListener('mouseup', () => {
+  if (movingEl) {
+    movingEl.style.zIndex = '';
+    movingEl.style.opacity = '';
+    movingEl = null; moveId = null;
+  }
+});
+
+imgCanvas.addEventListener('click', e => {
+  // Delete placed label
+  const delId = Number(e.target.dataset.del);
+  if (delId) {
+    cur().labels = cur().labels.filter(l => l.id !== delId);
+    renderPlaced();
+    if (evalMode) { renderEvalLabels(); updateScore(); }
+    return;
+  }
+  // Delete missed point
+  const midId = Number(e.target.dataset.mid);
+  if (midId) { deleteMissedPoint(midId); return; }
+
+  // Mobile: tap image to place selected label
+  if (isMobile() && mobileSelection && !evalMode) {
+    const img  = document.getElementById('the-img');
+    const rect = img.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width)  * 100;
+    let y = ((e.clientY - rect.top)  / rect.height) * 100;
+    if (x >= 1 && x <= 99 && y >= 1 && y <= 99) {
+      pendingDrop = { x, y, lt: mobileSelection };
+      clearMobileSelection();
+      closeSidebar();
+      openValidation();
+    }
+    return;
+  }
+
+  // Add missed point (eval + missed tab + click inside image bounds)
+  if (evalMode && evalTab === 'missed') {
+    const img  = document.getElementById('the-img');
+    const rect = img.getBoundingClientRect();
+    let x = ((e.clientX - rect.left) / rect.width)  * 100;
+    let y = ((e.clientY - rect.top)  / rect.height) * 100;
+    if (x < 1 || x > 99 || y < 1 || y > 99) return;
+    if (!cur().missedPoints) cur().missedPoints = [];
+    cur().missedPoints.push({ id: nextMid++, x, y, note: '' });
+    renderMissedMarkers();
+    renderMissedList();
+    updateScore();
+  }
+});
+
+// ── Mobile sidebar ─────────────────────────
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar') || document.querySelector('.sidebar');
+  const open = sb.classList.toggle('sb-open');
+  document.getElementById('sb-backdrop').style.display = open ? 'block' : '';
+  document.getElementById('btn-sb-toggle').classList.toggle('active', open);
+}
+function closeSidebar() {
+  document.querySelector('.sidebar').classList.remove('sb-open');
+  document.getElementById('sb-backdrop').style.display = '';
+  document.getElementById('btn-sb-toggle').classList.remove('active');
+}
+
+// ── Mobile label selection ──────────────────
+function selectMobileLabel(lt) {
+  mobileSelection = lt;
+  const chip = document.getElementById('mobile-chip');
+  document.getElementById('mobile-chip-dot').style.background = lt.color;
+  document.getElementById('mobile-chip-text').textContent = lt.name;
+  chip.style.display = 'flex';
+  closeSidebar();
+}
+function clearMobileSelection() {
+  mobileSelection = null;
+  document.getElementById('mobile-chip').style.display = '';
+}
+
+// ── Evaluation ─────────────────────────────
+function openEvaluation() {
+  if (!cur() || !cur().img) return;
+  if (!cur().missedPoints) cur().missedPoints = [];
+  evalMode = true;
+  setEvalTab('validate');
+  document.getElementById('eval-panel').classList.add('open');
+  renderEvalLabels();
+  renderMissedList();
+  updateScore();
+  renderPlaced();
+  renderMissedMarkers();
+}
+
+function closeEvaluation() {
+  evalMode = false; evalTab = 'validate';
+  imgCanvas.classList.remove('missed-mode');
+  document.getElementById('eval-panel').classList.remove('open');
+  renderPlaced();
+  imgCanvas.querySelectorAll('.missed-marker').forEach(el => el.remove());
+}
+
+function setEvalTab(tab) {
+  evalTab = tab;
+  document.querySelectorAll('.eval-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`eval-tab-${tab}`).classList.add('active');
+  document.getElementById('eval-validate-body').style.display = tab === 'validate' ? '' : 'none';
+  document.getElementById('eval-missed-body').style.display   = tab === 'missed'   ? '' : 'none';
+  imgCanvas.classList.toggle('missed-mode', tab === 'missed');
+}
+
+function setLabelStatus(id, status) {
+  const lb = cur().labels.find(l => l.id === id);
+  if (!lb) return;
+  lb.status = (lb.status === status) ? null : status;
+  renderEvalLabels(); renderPlaced(); updateScore();
+}
+
+function renderEvalLabels() {
+  const c = document.getElementById('eval-lbl-list');
+  c.innerHTML = '';
+  const labels = cur() ? cur().labels : [];
+  if (!labels.length) {
+    c.innerHTML = `<p style="font-size:12px;color:var(--gray-dk);padding:12px;text-align:center">
+      Nenhuma etiqueta colocada neste cenário.</p>`;
+    return;
+  }
+  const sevTxt = { c:'Crítico', m:'Moderado', l:'Leve' };
+  labels.forEach(lb => {
+    const row = document.createElement('div');
+    row.className = 'eval-lbl-row';
+    row.innerHTML =
+      `<div class="eval-lbl-top">
+         <div class="eval-lbl-bar" style="background:${lb.color}"></div>
+         <div style="flex:1;min-width:0">
+           <div class="eval-lbl-name">${lb.name}</div>
+           <div class="eval-lbl-sev">${sevTxt[lb.severity] || '—'}</div>
+         </div>
+       </div>
+       <div class="eval-lbl-btns">
+         <button class="ebtn ebtn-v ${lb.status==='valid' ? 'on' : ''}"
+           onclick="setLabelStatus(${lb.id},'valid')">✓ Válida</button>
+         <button class="ebtn ebtn-i ${lb.status==='invalid' ? 'on' : ''}"
+           onclick="setLabelStatus(${lb.id},'invalid')">✗ Inválida</button>
+       </div>`;
+    c.appendChild(row);
+  });
+}
+
+function renderMissedMarkers() {
+  imgCanvas.querySelectorAll('.missed-marker').forEach(el => el.remove());
+  if (!evalMode) return;
+  const missed = (cur() && cur().missedPoints) ? cur().missedPoints : [];
+  missed.forEach((mp, i) => {
+    const el = document.createElement('div');
+    el.className = 'missed-marker';
+    el.style.cssText = `position:absolute;left:${mp.x}%;top:${mp.y}%;`;
+    el.innerHTML =
+      `<div class="missed-ring">!</div>` +
+      `<div class="missed-tag">Ponto #${i+1}</div>` +
+      `<button class="missed-del-btn" data-mid="${mp.id}">✕</button>`;
+    imgCanvas.appendChild(el);
+  });
+}
+
+function deleteMissedPoint(id) {
+  if (!cur().missedPoints) return;
+  cur().missedPoints = cur().missedPoints.filter(mp => mp.id !== id);
+  renderMissedMarkers(); renderMissedList(); updateScore();
+}
+
+function renderMissedList() {
+  const c = document.getElementById('eval-missed-list');
+  c.innerHTML = '';
+  const missed = (cur() && cur().missedPoints) ? cur().missedPoints : [];
+  if (!missed.length) {
+    c.innerHTML = `<p style="font-size:11px;color:var(--gray-md);text-align:center;padding:10px">
+      Nenhum ponto perdido marcado ainda.</p>`;
+    return;
+  }
+  missed.forEach((mp, i) => {
+    const row = document.createElement('div');
+    row.className = 'missed-row';
+    row.innerHTML =
+      `<div class="missed-num">${i+1}</div>` +
+      `<input class="missed-input" placeholder="Descrever o problema não identificado..."
+         value="${mp.note || ''}"
+         oninput="updateMissedNote(${mp.id},this.value)">` +
+      `<button class="btn-del" onclick="deleteMissedPoint(${mp.id})">✕</button>`;
+    c.appendChild(row);
+  });
+}
+
+function updateMissedNote(id, note) {
+  const mp = ((cur() && cur().missedPoints) || []).find(m => m.id === id);
+  if (mp) mp.note = note;
+}
+
+function updateScore() {
+  const labels  = (cur() && cur().labels) ? cur().labels : [];
+  const missed  = (cur() && cur().missedPoints) ? cur().missedPoints.length : 0;
+  const valid   = labels.filter(l => l.status === 'valid').length;
+  const invalid = labels.filter(l => l.status === 'invalid').length;
+  const total   = valid + invalid + missed;
+  document.getElementById('stat-valid').textContent   = valid;
+  document.getElementById('stat-invalid').textContent = invalid;
+  document.getElementById('stat-missed').textContent  = missed;
+  const el = document.getElementById('eval-score');
+  if (total === 0) { el.textContent = '—'; el.className = 'eval-score-val'; return; }
+  const pct = Math.round((valid / total) * 100);
+  el.textContent = pct + '%';
+  el.className = 'eval-score-val ' + (pct >= 80 ? 'good' : pct >= 50 ? 'mid' : 'bad');
+}
+
+// ── Validation ─────────────────────────────
+function openValidation() {
+  const lt = pendingDrop.lt;
+  document.getElementById('val-name').textContent = lt.name;
+  document.getElementById('val-bar').style.background = lt.color;
+  selectedSeverity = null;
+  document.getElementById('btn-val-confirm').disabled = true;
+  document.querySelectorAll('.sev-opt').forEach(o => o.classList.remove('selected'));
+  document.getElementById('val-overlay').classList.add('on');
+}
+
+function setSev(sev) {
+  selectedSeverity = sev;
+  document.querySelectorAll('.sev-opt').forEach(o => o.classList.remove('selected'));
+  document.querySelector(`.sev-${sev}-opt`).classList.add('selected');
+  document.getElementById('btn-val-confirm').disabled = false;
+}
+
+function cancelDrop() {
+  pendingDrop = null; selectedSeverity = null;
+  document.getElementById('val-overlay').classList.remove('on');
+}
+
+function confirmDrop() {
+  if (!pendingDrop || !selectedSeverity) return;
+  const { x, y, lt } = pendingDrop;
+  cur().labels.push({
+    id: nextLid++, typeId: lt.id,
+    name: lt.name, color: lt.color,
+    x, y, severity: selectedSeverity
+  });
+  renderPlaced();
+  cancelDrop();
+}
+
+// ── Modal ──────────────────────────────────
+function openModal() {
+  renderModalScenarios();
+  renderModalLabels();
+  document.getElementById('overlay').classList.add('on');
+}
+function closeModal() {
+  document.getElementById('overlay').classList.remove('on');
+}
+function bgClose(e) {
+  if (e.target === document.getElementById('overlay')) closeModal();
+}
+
+function renderModalScenarios() {
+  const c = document.getElementById('mscen-list');
+  c.innerHTML = '';
+  scenarios.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'mscen-row';
+    const status = s.img
+      ? `<span class="mscen-status" style="color:#27703A">✓ Imagem carregada</span>`
+      : `<span class="mscen-status" style="color:var(--gray-md)">Sem imagem</span>`;
+    const delBtn = scenarios.length > 1
+      ? `<button class="btn-del"
+           onclick="delScenario(${s.id});renderModalScenarios()">✕</button>`
+      : '';
+    row.innerHTML =
+      `<span class="mscen-ico">▣</span>` +
+      `<input class="mscen-input" value="${s.name}"
+         onblur="renameScenario(${s.id},this.value)"
+         onkeydown="if(event.key==='Enter')this.blur()">` +
+      status + delBtn;
+    c.appendChild(row);
+  });
+}
+
+function renderModalLabels() {
+  const c = document.getElementById('mlbl-list');
+  c.innerHTML = '';
+  labelTypes.forEach(lt => {
+    const row = document.createElement('div');
+    row.className = 'mlbl-row';
+    row.innerHTML =
+      `<input type="color" class="mlbl-color" value="${lt.color}"
+         oninput="setLabelColor(${lt.id},this.value)">` +
+      `<input class="mlbl-input" value="${lt.name}"
+         onfocus="this.style.borderColor='var(--red)'"
+         onblur="this.style.borderColor='transparent';renameLabelType(${lt.id},this.value)"
+         onkeydown="if(event.key==='Enter')this.blur()">` +
+      `<button class="btn-del" onclick="removeLabelType(${lt.id})">✕</button>`;
+    c.appendChild(row);
+  });
+}
+
+function setLabelColor(id, color) {
+  const lt = labelTypes.find(x => x.id === id);
+  if (lt) { lt.color = color; renderPalette(); renderPlaced(); }
+}
+
+function renameLabelType(id, name) {
+  const lt = labelTypes.find(x => x.id === id);
+  if (lt && name.trim()) {
+    lt.name = name.trim();
+    scenarios.forEach(s =>
+      s.labels.filter(l => l.typeId === id).forEach(l => l.name = lt.name)
+    );
+    renderPalette(); renderPlaced();
+  }
+}
+
+function removeLabelType(id) {
+  if (labelTypes.length <= 1) return;
+  labelTypes = labelTypes.filter(x => x.id !== id);
+  renderPalette(); renderModalLabels();
+}
+
+function addLabelType() {
+  const palette = ['#E00420','#0066A1','#27703A','#A07000','#6B35A0','#00468C','#C0420A'];
+  const color = palette[labelTypes.length % palette.length];
+  labelTypes.push({ id:nextTid++, name:'Nova Etiqueta', color });
+  renderPalette(); renderModalLabels();
+}
+</script>
+</body>
+</html>
